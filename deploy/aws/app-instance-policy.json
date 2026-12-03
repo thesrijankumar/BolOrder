@@ -1,0 +1,33 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PullBackendImages",
+      "Effect": "Allow",
+      "Action": [
+        "ecr:GetAuthorizationToken"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "PullFromEcrRepos",
+      "Effect": "Allow",
+      "Action": [
+        "ecr:BatchCheckLayerAvailability",
+        "ecr:BatchGetImage",
+        "ecr:GetDownloadUrlForLayer"
+      ],
+      "Resource": [
+        "arn:aws:ecr:ap-south-1:123456789012:repository/bolorder-ms1",
+        "arn:aws:ecr:ap-south-1:123456789012:repository/bolorder-ms1-migrate",
+        "arn:aws:ecr:ap-south-1:123456789012:repository/bolorder-ms2"
+      ]
+    },
+    {
+      "Sid": "ReadFrontendArtifacts",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::bolorder-artifacts-123456789012/frontend/*"
+    }
+  ]
+}

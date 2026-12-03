@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+temp
+__pycache__
+*.pyc
+.venv
+venv
+.pytest_cache
+*.mp3
+*.wav
+*.webm
+*.log
+TESTING.md
+Dockerfile
+.dockerignore

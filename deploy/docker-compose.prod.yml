@@ -1,0 +1,83 @@
+# docker-compose.prod.yml — backend stack on the app EC2 instance.
+#
+# Lives at /opt/bolorder/repo/deploy/ on the server (a git clone).
+# deploy-backend.sh exports ECR_REGISTRY, IMAGE_TAG and AWS_REGION before running it.
+#
+# Network layout:
+#   Internet → nginx (host, :443) → 127.0.0.1:3000 → ms1 ──(docker network)──► ms2:8000
+#   ms2 has NO published port. Only ms1 can reach it.
+
+name: bolorder
+
+services:
+  ms2:
+    image: ${ECR_REGISTRY}/bolorder-ms2:${IMAGE_TAG}
+    restart: unless-stopped
+    stop_grace_period: 30s
+    env_file: /opt/bolorder/env/ms2.env
+    environment:
+      # These override the localhost values in the env file
+      MS1_BASE_URL: http://ms1:3000
+      APP_ENV: production
+      DEBUG: "False"
+    volumes:
+      - whisper-models:/models          # survives redeploys; avoids re-downloading the model
+    networks: [backend]
+    deploy:
+      resources:
+        limits:
+          memory: 3g
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:-ap-south-1}
+        awslogs-group: /bolorder/backend
+        awslogs-stream: ms2
+        awslogs-create-group: "true"
+        mode: non-blocking              # never block the app if CloudWatch is slow
+        max-buffer-size: 4m
+
+  ms1:
+    image: ${ECR_REGISTRY}/bolorder-ms1:${IMAGE_TAG}
+    restart: unless-stopped
+    stop_grace_period: 30s
+    env_file: /opt/bolorder/env/ms1.env
+    environment:
+      FASTAPI_BASE_URL: http://ms2:8000
+      NODE_ENV: production
+    ports:
+      # Bound to loopback only: nginx on the host is the only public entry point
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ms1-uploads:/app/uploads        # audio files; kept outside the container
+    networks: [backend]
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:-ap-south-1}
+        awslogs-group: /bolorder/backend
+        awslogs-stream: ms1
+        awslogs-create-group: "true"
+        mode: non-blocking
+        max-buffer-size: 4m
+
+  # One-off migration runner. Not started by `up`; run with:
+  #   docker compose --profile tools run --rm migrate
+  migrate:
+    image: ${ECR_REGISTRY}/bolorder-ms1-migrate:${IMAGE_TAG}
+    profiles: ["tools"]
+    env_file: /opt/bolorder/env/ms1.env
+    networks: [backend]
+    restart: "no"
+
+networks:
+  backend:
+    driver: bridge
+
+volumes:
+  whisper-models:
+  ms1-uploads:
